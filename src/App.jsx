@@ -10,7 +10,6 @@
  * la autorización previa y por escrito del autor.
  * ============================================================================
  */
-
 import { useState, useRef, useCallback } from "react";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
@@ -20,23 +19,23 @@ import {
 // ─── CATEGORÍAS ─────────────────────────────────────────────────────────────
 const CATS = [
   { key:"alimentacion",    label:"Alimentación",   color:"#f59e0b", icon:"🍔",
-    kw:["rappi","domicilio","restaurante","comida","mcdonald","kfc","subway","pizza","burger","starbucks","cafe","mercado","fruver","panaderia","heladeria","d1","ara","jeronimo","pasteur","market","delicias","dollarcity","alejandro","papale","batifresh","glampi","botanico","perritos","sabor a peru","pago en qr","listo","tienda"] },
+    kw:["rappi","domicilio","restaurante","comida","mcdonald","kfc","subway","pizza","burger","starbucks","cafe","mercado","fruver","panaderia","heladeria","d1","ara","jeronimo","pasteur","market","delicias","dollarcity","alejandro","papale","batifresh","glampi","botanico","perritos","sabor a peru","listo","tienda","exito","carulla","jumbo","la 14","olimpica","tu super","crepes","hakuna","helado","volar cafe","cocin"] },
   { key:"transporte",      label:"Transporte",     color:"#3b82f6", icon:"🚌",
-    kw:["uber","didi","taxi","transmilenio","sitp","rides","civica","recarga civica","dlo didi","dlo uber","cabify","dl didi","didi rides"] },
+    kw:["uber","didi","taxi","transmilenio","sitp","rides","civica","recarga civica","dlo didi","dlo uber","cabify","dl didi","didi rides","recarga de tarjeta civica","tarjeta civica"] },
   { key:"servicios",       label:"Servicios",      color:"#8b5cf6", icon:"💡",
-    kw:["epm","codensa","acueducto","gas natural","internet","claro","tigo","movistar","etb","wom","netflix","spotify","disney","amazon","youtube","apple com","google","microsoft","suscripcion","tecnipagos","colombiana de","compania","pse en","compra pse"] },
+    kw:["epm","codensa","acueducto","gas natural","internet","claro","tigo","movistar","etb","wom","netflix","spotify","disney","amazon","youtube","apple com","google","microsoft","suscripcion","tecnipagos","colombiana de","compania","pse en","compra pse","pago pse","pago suc virt tc","pago autom tc","swissjust","aportes en linea","acrecer","energetica","comision retiro","impto gobierno","gou payments","partners telecom","pago emi","fondo de emplead","prov fondo"] },
   { key:"salud",           label:"Salud",          color:"#ec4899", icon:"🏥",
-    kw:["farmacia","drogueria","clinica","hospital","medico","laboratorio","cruz verde","cafam","eps"] },
+    kw:["farmacia","drogueria","clinica","hospital","medico","laboratorio","cruz verde","cafam","eps","emi antioquia","drog ","drogueria"] },
   { key:"educacion",       label:"Educación",      color:"#06b6d4", icon:"📚",
-    kw:["universidad","colegio","matricula","curso","libro","sena","eafit","icetex","notaria"] },
+    kw:["universidad","colegio","matricula","curso","libro","sena","eafit","icetex","notaria","corporacion interact"] },
   { key:"entretenimiento", label:"Entretenim.",    color:"#10b981", icon:"🎬",
-    kw:["cine","teatro","concierto","bar","discoteca","steam","playstation","xbox","estadio","bold","miniso"] },
+    kw:["cine","teatro","concierto","bar","discoteca","steam","playstation","xbox","estadio","bold","miniso","aventurate","artesentid"] },
   { key:"ropa",            label:"Ropa",           color:"#f43f5e", icon:"👗",
-    kw:["zara","studio f","tennis","adidas","nike","falabella","alkosto","zapatos","moda","offcorss","arturo calle","calzatodo"] },
+    kw:["zara","studio f","tennis","adidas","nike","falabella","alkosto","zapatos","moda","offcorss","arturo calle","calzatodo","variedades","yanbal"] },
   { key:"hogar",           label:"Hogar",          color:"#84cc16", icon:"🏠",
-    kw:["homecenter","easy","ikea","muebles","ferreteria","arriendo","administracion"] },
+    kw:["homecenter","easy","ikea","muebles","ferreteria","arriendo","administracion","ferremagicos","pin brother"] },
   { key:"transferencias",  label:"Transferencias", color:"#94a3b8", icon:"💸",
-    kw:["envio con bre","recibi por bre","para ","remesa","retiro en corres","recarga desde","retiro en"] },
+    kw:["envio con bre","recibi por bre","remesa","retiro en corres","recarga desde","transferencia a nequi","transferencias a nequi","transf qr","transf a ","transferencia cta","transferencia tc","transf de ","retiro cajero","retiro corresponsal","consignacion","pago de nomi","nequi cristian","obdin","transf qr nequi"] },
   { key:"otros",           label:"Otros",          color:"#64748b", icon:"📦", kw:[] },
 ];
 
@@ -66,6 +65,10 @@ const IGNORAR_RE = [
   /^retefuente/i,
   /^cuentas por cobrar/i,
   /^resumen$/i,
+  // Bancolombia específicos
+  /^abono intereses ahorros/i,
+  /^fin estado de cuenta/i,
+  /^estado de cuenta/i,
 ];
 const esRuido = d => IGNORAR_RE.some(r => r.test((d || "").trim()));
 
@@ -82,11 +85,14 @@ function parseNum(s) {
   return isNaN(n) ? NaN : (neg ? -Math.abs(n) : n);
 }
 
-// Sin \b — fecha puede estar pegada a texto si pdfjs fusionó tokens
-const RE_FECHA      = /(\d{2}[\/\-\.]\d{2}[\/\-\.]\d{4})/;
-const RE_FECHA_YYYY = /\d{4}[\/\-\.]\d{2}[\/\-\.]\d{2}/;
-const RE_MONTO      = /\$?\s*-?\s*\d{1,3}(?:[,\.]\d{3})*[,\.]\d{2}/g;
-const RE_MONTO_INT  = /\$?\s*-?\s*\d{1,3}(?:[,\.]\d{3})+/g;
+const RE_FECHA        = /(\d{2}[\/\-\.]\d{2}[\/\-\.]\d{4})/;
+const RE_FECHA_YYYY   = /\d{4}[\/\-\.]\d{2}[\/\-\.]\d{2}/;
+// Fecha Bancolombia: D/MM o DD/MM (sin año)
+const RE_FECHA_BANCO  = /^(\d{1,2})\/(\d{2})$/;
+// Monto Bancolombia: número con comas y punto decimal, puede ser negativo, sin $
+const RE_MONTO_BANCO  = /^-?\d{1,3}(?:,\d{3})*\.\d{2}$/;
+const RE_MONTO        = /\$?\s*-?\s*\d{1,3}(?:[,\.]\d{3})*[,\.]\d{2}/g;
+const RE_MONTO_INT    = /\$?\s*-?\s*\d{1,3}(?:[,\.]\d{3})+/g;
 
 function preprocess(items) {
   if (!items.length) return items;
@@ -254,9 +260,7 @@ function estrategiaColumnas(items) {
     }
     for (const row of rows) {
       const sorted = [...row.its].sort((a, b) => a.x - b.x);
-      const dateItem = sorted.find(i =>
-        RE_FECHA.test(i.str) && i.x < valorX * 0.5
-      );
+      const dateItem = sorted.find(i => RE_FECHA.test(i.str) && i.x < valorX * 0.5);
       if (!dateItem) continue;
       const rawFecha = dateItem.str.match(RE_FECHA)[1];
       if (RE_FECHA_YYYY.test(rawFecha)) continue;
@@ -289,7 +293,7 @@ function estrategiaFullText(items) {
     full += (nl ? "\n" : " ") + it.str;
     lastY = it.y; lastPage = it.page;
   }
-  const pat = /(\d{2}[\/\-\.]\d{2}[\/\-\.]\d{4})\s+([^\n$]{2,80?}?)\s*(\$-?\s*[\d,\.]{4,})/g;
+  const pat = /(\d{2}[\/\-\.]\d{2}[\/\-\.]\d{4})\s+([^\n$]{2,80})\s*(\$-?\s*[\d,\.]{4,})/g;
   const txs = [];
   let m;
   while ((m = pat.exec(full)) !== null) {
@@ -300,34 +304,195 @@ function estrategiaFullText(items) {
   return dedup(txs);
 }
 
+// ─── PARSER BANCOLOMBIA ───────────────────────────────────────────────────────
+// Detecta si el texto es de Bancolombia y extrae el rango de años del header
+function detectarBancolombia(texto) {
+  return /ESTADO DE CUENTA/i.test(texto) &&
+    /DESDE[:\s]+\d{4}\/\d{2}\/\d{2}/i.test(texto) &&
+    /CUENTA DE AHORROS/i.test(texto);
+}
+
+function extraerRangoFechas(texto) {
+  // "DESDE: 2025/09/30 HASTA: 2025/12/31"
+  const m = texto.match(/DESDE[:\s]+(\d{4})\/(\d{2})\/\d{2}.*?HASTA[:\s]+(\d{4})\/(\d{2})\/\d{2}/is);
+  if (!m) return null;
+  return {
+    startYear:  parseInt(m[1], 10),
+    startMonth: parseInt(m[2], 10),
+    endYear:    parseInt(m[3], 10),
+    endMonth:   parseInt(m[4], 10),
+  };
+}
+
+function resolverAnioBanco(month, rango) {
+  if (!rango) return new Date().getFullYear();
+  if (rango.startYear === rango.endYear) return rango.startYear;
+  // Si el mes está dentro del rango inicial → año inicio; si está en el bloque final → año fin
+  return month >= rango.startMonth ? rango.startYear : rango.endYear;
+}
+
+function estrategiaBancolombia(items, rango) {
+  if (!items.length) return [];
+
+  const pages = {};
+  for (const it of items) {
+    if (!pages[it.page]) pages[it.page] = [];
+    pages[it.page].push(it);
+  }
+  const allTxs = [];
+
+  for (const pgItems of Object.values(pages)) {
+    const maxX = Math.max(...pgItems.map(i => i.x)) || 500;
+    const rows  = groupByY(pgItems, 6);
+
+    // Detectar posición X de columnas VALOR y SALDO
+    let valorX = maxX * 0.68;
+    let saldoX = maxX * 0.84;
+
+    for (const row of rows) {
+      const txts = row.its.map(i => i.str.trim().toLowerCase());
+      if (txts.includes("valor") && txts.includes("saldo")) {
+        const vi = row.its.find(i => i.str.trim().toLowerCase() === "valor");
+        const si = row.its.find(i => i.str.trim().toLowerCase() === "saldo");
+        if (vi) valorX = vi.x;
+        if (si) saldoX = si.x;
+        break;
+      }
+    }
+
+    for (const row of rows) {
+      const sorted = [...row.its].sort((a, b) => a.x - b.x);
+
+      // Fecha Bancolombia: "D/MM" en el extremo izquierdo
+      const dateItem = sorted.find(i =>
+        RE_FECHA_BANCO.test(i.str.trim()) && i.x < valorX * 0.40
+      );
+      if (!dateItem) continue;
+
+      const mf     = dateItem.str.trim().match(RE_FECHA_BANCO);
+      const day    = parseInt(mf[1], 10);
+      const month  = parseInt(mf[2], 10);
+      if (day < 1 || day > 31 || month < 1 || month > 12) continue;
+
+      const year    = resolverAnioBanco(month, rango);
+      const dd      = String(day).padStart(2, "0");
+      const mm      = String(month).padStart(2, "0");
+      const fechaStr = `${dd}/${mm}/${year}`;
+      const fecha    = new Date(`${year}-${mm}-${dd}`);
+      if (isNaN(fecha.getTime())) continue;
+
+      // Tokens numéricos con formato Bancolombia: -1,000,000.00 o 3,410,975.07
+      const numTokens = sorted.filter(i => RE_MONTO_BANCO.test(i.str.trim()));
+
+      // La tabla tiene: VALOR (penúltimo) | SALDO (último)
+      let valorStr;
+      if (numTokens.length >= 2) {
+        valorStr = numTokens[numTokens.length - 2].str.trim();
+      } else if (numTokens.length === 1) {
+        // Un solo número → solo si está antes del área de SALDO
+        if (numTokens[0].x < saldoX * 0.92) valorStr = numTokens[0].str.trim();
+        else continue;
+      } else continue;
+
+      const monto = parseNum(valorStr);
+      if (isNaN(monto) || Math.abs(monto) < 1) continue;
+
+      // Descripción: todo entre la fecha y el área de montos
+      const inicioMontos = numTokens.length >= 2
+        ? numTokens[numTokens.length - 2].x - 8
+        : valorX * 0.88;
+
+      const descItems = sorted.filter(i => {
+        if (i === dateItem) return false;
+        if (RE_MONTO_BANCO.test(i.str.trim())) return false;
+        if (RE_FECHA_BANCO.test(i.str.trim())) return false;
+        if (i.x >= inicioMontos) return false;
+        return true;
+      });
+
+      const desc = descItems.map(i => i.str).join(" ").replace(/\s+/g, " ").trim();
+      if (!desc || desc.length < 2) continue;
+      if (esRuido(desc)) continue;
+
+      const tipo = monto < 0 ? "debito" : "credito";
+      allTxs.push({
+        id: `${fechaStr}_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
+        fecha, fechaStr, mes: `${year}-${mm}`,
+        desc, monto: Math.abs(monto), tipo,
+        cat: tipo === "debito" ? categorizar(desc) : "ingreso",
+      });
+    }
+  }
+  return dedup(allTxs);
+}
+
+// ─── EXTRACCIÓN DEFENSIVA DE ITEMS ───────────────────────────────────────────
+// Fix Safari iOS: ct.items puede ser undefined o no-iterable.
+// "undefined is not a function (near '...e of t...')" viene de for...of sobre
+// un valor no iterable. Array.from() garantiza Array real en todos los casos.
+async function safeExtractItems(page, opts) {
+  try {
+    const ct = await page.getTextContent(opts);
+    if (!ct) return [];
+    const raw = ct.items !== undefined ? ct.items
+              : ct.Items !== undefined ? ct.Items
+              : ct.content !== undefined ? ct.content
+              : null;
+    if (!raw) return [];
+    try { return Array.from(raw); } catch { return []; }
+  } catch {
+    return [];
+  }
+}
+
+// ─── PARSER PRINCIPAL ────────────────────────────────────────────────────────
 async function parsearPDF(pdfjsLib, file) {
   const buf = await file.arrayBuffer();
-  const pdf = await pdfjsLib.getDocument({
-    data: buf, useSystemFonts: true, disableFontFace: true, verbosity: 0,
-  }).promise;
 
+  let pdf;
+  try {
+    pdf = await pdfjsLib.getDocument({
+      data: buf, useSystemFonts: true, disableFontFace: true, verbosity: 0,
+    }).promise;
+  } catch (loadErr) {
+    throw new Error(
+      `No se pudo abrir el PDF: ${loadErr?.message || loadErr}\n` +
+      "Asegúrate de que no esté protegido con contraseña ni corrupto."
+    );
+  }
+
+  // Extracción con manejo defensivo — fix del crash en móvil
   async function extractItems(disableCombine) {
     const all = [];
     for (let pn = 1; pn <= pdf.numPages; pn++) {
-      const page = await pdf.getPage(pn);
-      const ct   = await page.getTextContent({ disableCombineTextItems: disableCombine });
-      for (const item of ct.items) {
-        const s = (item.str || "").trim();
-        if (!s) continue;
-        all.push({
-          str: s,
-          x: item.transform ? item.transform[4] : 0,
-          y: item.transform ? item.transform[5] : 0,
-          page: pn,
-        });
+      try {
+        const page  = await pdf.getPage(pn);
+        const rawItems = await safeExtractItems(page, { disableCombineTextItems: disableCombine });
+        // Array.from() garantiza iteración segura en Safari iOS — evita el crash
+        // "undefined is not a function (near '...e of t...')"
+        const safeItems = Array.isArray(rawItems) ? rawItems : Array.from(rawItems || []);
+        for (let ri = 0; ri < safeItems.length; ri++) {
+          const item = safeItems[ri];
+          if (!item) continue;
+          const s = (item.str || "").trim();
+          if (!s) continue;
+          all.push({
+            str: s,
+            x: item.transform ? item.transform[4] : 0,
+            y: item.transform ? item.transform[5] : 0,
+            page: pn,
+          });
+        }
+      } catch {
+        // Si una página falla, continuar con las demás
+        continue;
       }
     }
     return all;
   }
 
-  const rawAtomos = await extractItems(true);
-  const rawCombo  = rawAtomos.length < 5 ? await extractItems(false) : rawAtomos;
-  const rawAll    = rawAtomos.length ? rawAtomos : rawCombo;
+  const rawAtomos   = await extractItems(true);
+  const rawAll      = rawAtomos.length > 0 ? rawAtomos : await extractItems(false);
 
   if (rawAll.length === 0) {
     throw new Error(
@@ -338,15 +503,48 @@ async function parsearPDF(pdfjsLib, file) {
   }
 
   const texto = rawAll.map(i => i.str).join(" ");
-  if (!RE_FECHA.test(texto)) {
+
+  // ── DETECCIÓN DE BANCO ────────────────────────────────────────────────────
+
+  // 1. ¿Es Bancolombia? (tiene "ESTADO DE CUENTA" + fechas YYYY/MM/DD en header + D/MM en filas)
+  const esBancolombia = detectarBancolombia(texto);
+
+  if (esBancolombia) {
+    const rango = extraerRangoFechas(texto);
+    const items = preprocess(rawAll);
+
+    let res = estrategiaBancolombia(items, rango);
+    if (res.length > 0) return res;
+
+    // Fallback: intentar con distintas tolerancias Y
+    res = estrategiaBancolombia(rawAll, rango);
+    if (res.length > 0) return res;
+
+    // Si el parser Bancolombia no dio resultados, reportar con muestra útil
+    const muestra = rawAll.slice(0, 30).map(i => `"${i.str}"`).join(", ");
     throw new Error(
-      "El PDF tiene texto pero sin fechas DD/MM/YYYY reconocibles.\n" +
-      `Texto (primeros 120 chars): "${texto.slice(0, 120)}"\n\n` +
-      "Causa probable: fuentes CID especiales que pdfjs no puede decodificar.\n" +
-      "Solución: Abrir en Chrome → Ctrl+P → Guardar como PDF → volver a subir."
+      `PDF detectado como Bancolombia pero no se pudieron extraer transacciones.\n` +
+      `Rango detectado: ${rango ? `${rango.startYear}/${rango.startMonth} – ${rango.endYear}/${rango.endMonth}` : "no detectado"}\n\n` +
+      `Tokens extraídos (primeros 30): ${muestra}\n\n` +
+      `Intenta: Chrome → Ctrl+P → "Guardar como PDF" → subir ese archivo.`
     );
   }
 
+  // 2. ¿Es Nequi u otro banco con fechas DD/MM/YYYY?
+  const tieneFechasNequi = RE_FECHA.test(texto);
+  if (!tieneFechasNequi) {
+    // Antes de rendirse: revisar si hay fechas D/MM sin ser Bancolombia
+    const tieneFechasDM = /\b\d{1,2}\/\d{2}\b/.test(texto);
+    throw new Error(
+      `El PDF tiene texto pero sin fechas en formato reconocible.\n` +
+      `Texto extraído (primeros 120 chars): "${texto.slice(0, 120)}"\n\n` +
+      `${tieneFechasDM ? "Se encontraron fechas D/MM pero sin encabezado de Bancolombia.\n" : ""}` +
+      `Causa probable: fuentes especiales que pdfjs no puede decodificar.\n` +
+      `Solución: Abrir en Chrome → Ctrl+P → Guardar como PDF → volver a subir.`
+    );
+  }
+
+  // ── CASCADE DE 8 ESTRATEGIAS (Nequi y otros) ─────────────────────────────
   const items = preprocess(rawAll);
   const debug = rawAll.slice(0, 20)
     .map(i => `"${i.str}"[x${i.x.toFixed(0)},y${i.y.toFixed(0)},p${i.page}]`)
@@ -371,6 +569,7 @@ async function parsearPDF(pdfjsLib, file) {
   res = estrategiaFullText(items);
   if (res.length > 0) return res;
 
+  // Reintentar sin pre-proceso
   res = estrategiaColumnas(rawAll);
   if (res.length > 0) return res;
 
@@ -380,7 +579,7 @@ async function parsearPDF(pdfjsLib, file) {
   }
 
   throw new Error(
-    `${rawAll.length} tokens encontrados con fechas, pero ninguna de las 8 estrategias identificó transacciones.\n\n` +
+    `${rawAll.length} tokens encontrados con fechas, pero ninguna estrategia identificó transacciones.\n\n` +
     `Tokens extraídos (primeros 20):\n${debug}\n\n` +
     `Solución: Abre en Chrome → Ctrl+P → "Guardar como PDF" → sube ese archivo.`
   );
@@ -431,16 +630,26 @@ export default function App() {
     setFase("cargando"); setErr("");
     try {
       const pdfjsLib = await import("pdfjs-dist");
+
+      // ── Worker setup cross-browser (incluye Safari iOS / iPhone / Android) ──
+      // new URL(..., import.meta.url) falla en Safari iOS porque import.meta.url
+      // no resuelve correctamente el path del worker en ese entorno.
+      // Solución: usar jsDelivr CDN con la versión exacta instalada.
+      // Es una URL HTTP directa → funciona en TODOS los navegadores sin excepción.
       try {
-        pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-          "pdfjs-dist/build/pdf.worker.mjs", import.meta.url
-        ).toString();
+        const ver = pdfjsLib.version;
+        if (ver) {
+          pdfjsLib.GlobalWorkerOptions.workerSrc =
+            `https://cdn.jsdelivr.net/npm/pdfjs-dist@${ver}/build/pdf.worker.mjs`;
+        } else throw new Error("no version");
       } catch {
+        // Fallback 1: URL local (funciona en desktop Chrome/Firefox)
         try {
           pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-            "pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url
+            "pdfjs-dist/build/pdf.worker.mjs", import.meta.url
           ).toString();
         } catch {
+          // Fallback 2: sin worker (hilo principal, más lento pero compatible)
           pdfjsLib.GlobalWorkerOptions.workerSrc = "";
         }
       }
@@ -476,8 +685,6 @@ export default function App() {
 
   const CSS = `
     @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-    
-    /* 🧹 RESET PARA QUITAR FRANJAS DE VITE 🧹 */
     html, body, #root {
       max-width: 100% !important;
       width: 100%;
@@ -485,7 +692,6 @@ export default function App() {
       padding: 0 !important;
       background: #ffffff !important;
     }
-
     *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
     ::-webkit-scrollbar{width:6px;height:6px}
     ::-webkit-scrollbar-track{background:#f1f5f9}
@@ -546,7 +752,8 @@ export default function App() {
                 Sube tu extracto de cuenta de Bancolombia o Nequi (PDF) y obtenés un dashboard completo al instante. Sin crear cuenta, sin compartir tus datos.
               </p>
             </div>
-            <div style={{ display:"flex", justifyContent:"center", gap:10, marginBottom:28, flexWrap: "wrap" }}>
+
+            <div style={{ display:"flex", justifyContent:"center", gap:10, marginBottom:28, flexWrap:"wrap" }}>
               {[["🏦","Bancolombia","#fbbf24"],["📱","Nequi","#a855f7"]].map(([ic,nm,cl]) => (
                 <div key={nm} style={{ display:"flex", alignItems:"center", gap:6, background:"#fff", border:"1px solid #e2e8f0", padding:"6px 14px", borderRadius:20, fontSize:".75rem", fontWeight:600, color:"#475569" }}>
                   {ic} {nm} <span style={{ background:cl, width:6, height:6, borderRadius:"50%", display:"inline-block" }}/>
@@ -554,6 +761,7 @@ export default function App() {
               ))}
               <div style={{ display:"flex", alignItems:"center", background:"#f8fafc", border:"1px dashed #cbd5e1", padding:"6px 14px", borderRadius:20, fontSize:".75rem", color:"#94a3b8" }}>+ más próximamente</div>
             </div>
+
             <div className="dz" onClick={() => fileRef.current?.click()}
               onDragOver={e => e.preventDefault()}
               onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f?.type === "application/pdf") cargarPDF(f); }}
@@ -566,6 +774,7 @@ export default function App() {
               </div>
               <input ref={fileRef} type="file" accept="application/pdf" onChange={e => { const f = e.target.files[0]; if (f) cargarPDF(f); e.target.value = ""; }} />
             </div>
+
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:14, marginTop:28 }}>
               {[
                 { icon:"📊", title:"Categorización automática", desc:"Alimentación, transporte, servicios y más - detectado sin que hagas nada." },
