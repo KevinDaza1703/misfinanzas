@@ -631,26 +631,27 @@ export default function App() {
     try {
       const pdfjsLib = await import("pdfjs-dist");
 
-      // ── Worker setup cross-browser (incluye Safari iOS / iPhone / Android) ──
-      // new URL(..., import.meta.url) falla en Safari iOS porque import.meta.url
-      // no resuelve correctamente el path del worker en ese entorno.
-      // Solución: usar jsDelivr CDN con la versión exacta instalada.
-      // Es una URL HTTP directa → funciona en TODOS los navegadores sin excepción.
+      // ── Worker setup cross-platform ──────────────────────────────────────────
+      // Vite resuelve "new URL(..., import.meta.url)" en build time y genera
+      // una URL absoluta del worker copiada al dist → funciona en Vercel.
+      // Para Safari iOS: si el worker falla, pdfjs cae a fake-worker automáticamente.
+      // El try/catch triple garantiza que siempre hay un valor válido.
       try {
-        const ver = pdfjsLib.version;
-        if (ver) {
-          pdfjsLib.GlobalWorkerOptions.workerSrc =
-            `https://cdn.jsdelivr.net/npm/pdfjs-dist@${ver}/build/pdf.worker.mjs`;
-        } else throw new Error("no version");
+        pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+          "pdfjs-dist/build/pdf.worker.mjs",
+          import.meta.url
+        ).toString();
       } catch {
-        // Fallback 1: URL local (funciona en desktop Chrome/Firefox)
         try {
           pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-            "pdfjs-dist/build/pdf.worker.mjs", import.meta.url
+            "pdfjs-dist/build/pdf.worker.min.mjs",
+            import.meta.url
           ).toString();
         } catch {
-          // Fallback 2: sin worker (hilo principal, más lento pero compatible)
-          pdfjsLib.GlobalWorkerOptions.workerSrc = "";
+          // Fallback final: CDN público con versión exacta
+          const ver = pdfjsLib.version || "5.5.207";
+          pdfjsLib.GlobalWorkerOptions.workerSrc =
+            `https://unpkg.com/pdfjs-dist@${ver}/build/pdf.worker.mjs`;
         }
       }
       const res = await parsearPDF(pdfjsLib, file);
@@ -709,42 +710,107 @@ export default function App() {
     .kpi:hover{box-shadow:0 4px 20px rgba(0,0,0,.08);transform:translateY(-2px)}
     .txr:hover{background:#f8fafc!important}
     .dz:hover{border-color:#6366f1!important;background:#fafbff!important}
+
+    /* ── RESPONSIVE MOBILE ─────────────────────────────────────────────────── */
+    @media (max-width: 640px) {
+      /* Header compacto */
+      .hdr { padding: 12px 16px !important; }
+      .hdr-sub { display: none !important; }
+      .hdr-lock span { display: none !important; }
+      .hdr-lock { padding: 6px 8px !important; }
+      .hdr-back { padding: 7px 12px !important; font-size: .73rem !important; }
+
+      /* Main con padding lateral reducido */
+      .main-wrap { padding: 0 16px 40px !important; }
+
+      /* KPIs: 2 columnas en mobile */
+      .kpi-grid { grid-template-columns: 1fr 1fr !important; gap: 10px !important; }
+      .kpi { padding: 14px 16px !important; }
+      .kpi .kpi-val { font-size: 1.05rem !important; }
+
+      /* Tabs: scroll horizontal */
+      .tabs-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+      .tabs-wrap > div { width: max-content; }
+      .tb { padding: 8px 12px !important; font-size: .74rem !important; }
+
+      /* Charts: 1 columna */
+      .charts-grid { grid-template-columns: 1fr !important; }
+
+      /* Pantalla idle */
+      .idle-wrap { margin: 24px auto !important; }
+      .idle-h1 { font-size: 1.6rem !important; }
+      .idle-features { grid-template-columns: 1fr !important; }
+      .dz { padding: 32px 20px !important; }
+
+      /* Tabla de transacciones: simplificada en mobile */
+      .tx-header { display: none !important; }
+      .tx-row {
+        grid-template-columns: 1fr auto !important;
+        grid-template-rows: auto auto !important;
+        gap: 4px !important;
+        padding: 12px !important;
+      }
+      .tx-fecha { font-size: .68rem !important; }
+      .tx-desc { font-size: .78rem !important; grid-column: 1 !important; }
+      .tx-cat { display: none !important; }
+      .tx-tipo { display: none !important; }
+      .tx-monto { font-size: .82rem !important; grid-column: 2 !important; grid-row: 1 / 3 !important; align-self: center !important; }
+
+      /* Top gastos: simplificado */
+      .top-row { gap: 8px !important; padding: 10px !important; }
+      .top-pct { display: none !important; }
+      .top-date { display: none !important; }
+
+      /* Consejos */
+      .tips-wrap { max-width: 100% !important; }
+      .tips-meta { flex-direction: column !important; gap: 12px !important; }
+
+      /* Filtro período */
+      .period-wrap { padding: 16px 0 12px !important; }
+    }
+
+    @media (max-width: 380px) {
+      .kpi-grid { grid-template-columns: 1fr 1fr !important; }
+      .kpi { padding: 12px !important; }
+      .kpi .kpi-val { font-size: .95rem !important; }
+      .idle-h1 { font-size: 1.35rem !important; }
+    }
   `;
 
   return (
     <div style={{ fontFamily:"'Plus Jakarta Sans',sans-serif", background:"#ffffff", minHeight:"100vh", color:"#1e293b" }}>
       <style>{CSS}</style>
 
-      <header style={{ background:"#fff", borderBottom:"1px solid #e2e8f0", padding:"16px 40px", display:"flex", justifyContent:"space-between", alignItems:"center", position:"sticky", top:0, zIndex:50, boxShadow:"0 1px 8px rgba(0,0,0,.04)" }}>
+      <header className="hdr" style={{ background:"#fff", borderBottom:"1px solid #e2e8f0", padding:"16px 40px", display:"flex", justifyContent:"space-between", alignItems:"center", position:"sticky", top:0, zIndex:50, boxShadow:"0 1px 8px rgba(0,0,0,.04)" }}>
         <div style={{ display:"flex", alignItems:"center", gap:14 }}>
           <div style={{ width:40, height:40, background:"linear-gradient(135deg,#6366f1,#8b5cf6)", borderRadius:12, display:"flex", alignItems:"center", justifyContent:"center", fontSize:"1.2rem", boxShadow:"0 2px 8px rgba(99,102,241,.35)" }}>💹</div>
           <div>
             <div style={{ fontWeight:800, fontSize:"1.1rem", letterSpacing:"-.5px" }}>mis<span style={{ color:"#6366f1" }}>finanzas</span></div>
-            <div style={{ fontSize:".62rem", color:"#94a3b8", fontWeight:500, letterSpacing:".5px", textTransform:"uppercase" }}>Bancolombia · Nequi · más bancos próximamente</div>
+            <div className="hdr-sub" style={{ fontSize:".62rem", color:"#94a3b8", fontWeight:500, letterSpacing:".5px", textTransform:"uppercase" }}>Bancolombia · Nequi · más bancos próximamente</div>
           </div>
         </div>
         <div style={{ display:"flex", gap:12, alignItems:"center" }}>
           {fase === "listo" && (
-            <button onClick={() => { setTxs([]); setFase("idle"); setTab("resumen"); setMes("todos"); }}
+            <button className="hdr-back" onClick={() => { setTxs([]); setFase("idle"); setTab("resumen"); setMes("todos"); }}
               style={{ background:"#f1f5f9", color:"#475569", border:"none", padding:"8px 16px", borderRadius:8, fontWeight:600, fontSize:".78rem", cursor:"pointer", fontFamily:"inherit" }}>
               ↩ Analizar otro PDF
             </button>
           )}
-          <div style={{ display:"flex", alignItems:"center", gap:6, background:"#f0fdf4", padding:"6px 12px", borderRadius:8, border:"1px solid #bbf7d0" }}>
+          <div className="hdr-lock" style={{ display:"flex", alignItems:"center", gap:6, background:"#f0fdf4", padding:"6px 12px", borderRadius:8, border:"1px solid #bbf7d0" }}>
             🔒 <span style={{ fontSize:".68rem", color:"#16a34a", fontWeight:600 }}>100% privado — sin servidor</span>
           </div>
         </div>
       </header>
 
-      <main style={{ padding:"0 40px 60px" }}>
+      <main className="main-wrap" style={{ padding:"0 40px 60px" }}>
 
         {fase === "idle" && (
-          <div className="fade" style={{ maxWidth:620, margin:"60px auto" }}>
+          <div className="fade idle-wrap" style={{ maxWidth:620, margin:"60px auto" }}>
             <div style={{ textAlign:"center", marginBottom:40 }}>
               <div style={{ display:"inline-flex", alignItems:"center", gap:6, background:"#ede9fe", padding:"5px 14px", borderRadius:20, marginBottom:20, border:"1px solid #c4b5fd" }}>
                 <span style={{ fontSize:".72rem", color:"#7c3aed", fontWeight:700 }}>✨ GRATIS · SIN REGISTRO · SIN SERVIDOR</span>
               </div>
-              <h1 style={{ fontSize:"2.4rem", fontWeight:800, letterSpacing:"-1.5px", lineHeight:1.15, color:"#0f172a", marginBottom:16 }}>
+              <h1 className="idle-h1" style={{ fontSize:"2.4rem", fontWeight:800, letterSpacing:"-1.5px", lineHeight:1.15, color:"#0f172a", marginBottom:16 }}>
                 Hola Soy Kevin Daza, creé esta app para ti, Conoce en que<br/>
                 <span style={{ background:"linear-gradient(135deg,#6366f1,#8b5cf6)", WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>gastas tu plata</span>
               </h1>
@@ -775,7 +841,7 @@ export default function App() {
               <input ref={fileRef} type="file" accept="application/pdf" onChange={e => { const f = e.target.files[0]; if (f) cargarPDF(f); e.target.value = ""; }} />
             </div>
 
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:14, marginTop:28 }}>
+            <div className="idle-features" style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:14, marginTop:28 }}>
               {[
                 { icon:"📊", title:"Categorización automática", desc:"Alimentación, transporte, servicios y más - detectado sin que hagas nada." },
                 { icon:"📈", title:"Gráficas de tendencia",     desc:"Visualiza cómo evolucionan tus gastos día a día y mes a mes." },
@@ -795,7 +861,7 @@ export default function App() {
           <div className="fade" style={{ maxWidth:400, margin:"100px auto", textAlign:"center" }}>
             <div style={{ width:52, height:52, border:"4px solid #e2e8f0", borderTop:"4px solid #6366f1", borderRadius:"50%", animation:"spin .75s linear infinite", margin:"0 auto 24px" }}/>
             <div style={{ fontWeight:700, fontSize:"1.1rem", marginBottom:8 }}>Analizando tu extracto...</div>
-            <div style={{ color:"#94a3b8", fontSize:".82rem" }}>Probando 8 estrategias de detección automática</div>
+            <div style={{ color:"#94a3b8", fontSize:".82rem" }}>Analizando transacciones... (en iPhone puede tomar unos segundos)</div>
           </div>
         )}
 
@@ -824,7 +890,7 @@ export default function App() {
 
         {fase === "listo" && (
           <div className="fade">
-            <div style={{ display:"flex", gap:6, padding:"24px 0 20px", alignItems:"center", flexWrap:"wrap" }}>
+            <div className="period-wrap" style={{ display:"flex", gap:6, padding:"24px 0 20px", alignItems:"center", flexWrap:"wrap" }}>
               <span style={{ fontSize:".72rem", color:"#94a3b8", fontWeight:600, marginRight:6, textTransform:"uppercase", letterSpacing:".5px" }}>Período:</span>
               <div style={{ background:"#f1f5f9", borderRadius:10, padding:4, display:"flex", gap:2, flexWrap:"wrap" }}>
                 <button className={`tb ${mes==="todos"?"on":""}`} onClick={() => setMes("todos")}>Todos</button>
@@ -836,7 +902,7 @@ export default function App() {
               </div>
             </div>
 
-            <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:16, marginBottom:24 }}>
+            <div className="kpi-grid" style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:16, marginBottom:24 }}>
               {[
                 { label:"Total Egresos",  val:COP(totalE), sub:`${deb.length} transacciones`,  color:"#dc2626", bg:"#fff5f5", icon:"💸", ib:"#fee2e2" },
                 { label:"Total Ingresos", val:COP(totalI), sub:`${cred.length} créditos`,      color:"#16a34a", bg:"#f0fdf4", icon:"💰", ib:"#dcfce7" },
@@ -848,20 +914,20 @@ export default function App() {
                     <span style={{ fontSize:".72rem", color:"#64748b", fontWeight:600, textTransform:"uppercase", letterSpacing:".3px" }}>{k.label}</span>
                     <div style={{ width:32, height:32, background:k.ib, borderRadius:8, display:"flex", alignItems:"center", justifyContent:"center", fontSize:".9rem" }}>{k.icon}</div>
                   </div>
-                  <div style={{ fontWeight:800, fontSize:"1.4rem", letterSpacing:"-1px", color:k.color }}>{k.val}</div>
+                  <div className="kpi-val" style={{ fontWeight:800, fontSize:"1.4rem", letterSpacing:"-1px", color:k.color }}>{k.val}</div>
                   <div style={{ fontSize:".68rem", color:"#94a3b8", fontWeight:500 }}>{k.sub}</div>
                 </div>
               ))}
             </div>
 
-            <div style={{ background:"#f1f5f9", borderRadius:12, padding:4, display:"inline-flex", gap:2, marginBottom:24 }}>
+            <div className="tabs-wrap" style={{ width:"100%", marginBottom:24 }}><div style={{ background:"#f1f5f9", borderRadius:12, padding:4, display:"inline-flex", gap:2 }}>
               {[["resumen","📊 Resumen"],["tendencia","📈 Tendencia"],["transacciones","🧾 Detalle"],["consejos","💡 Consejos"]].map(([k,l]) => (
                 <button key={k} className={`tb ${tab===k?"on":""}`} onClick={() => setTab(k)}>{l}</button>
               ))}
-            </div>
+            </div></div>
 
             {tab === "resumen" && (
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:20 }}>
+              <div className="charts-grid" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:20 }}>
                 <div className="card">
                   <div style={{ fontWeight:700, fontSize:".9rem", marginBottom:4 }}>Distribución de gastos</div>
                   <div style={{ fontSize:".75rem", color:"#94a3b8", marginBottom:20 }}>Por categoría en el período</div>
@@ -900,12 +966,12 @@ export default function App() {
                       const cat = CATS.find(c => c.key === t.cat);
                       const pct = totalE > 0 ? (t.monto/totalE*100).toFixed(1) : 0;
                       return (
-                        <div key={t.id} className="txr" style={{ display:"flex", alignItems:"center", gap:14, padding:"10px 14px", background:"#f8fafc", borderRadius:10 }}>
+                        <div key={t.id} className="txr top-row" style={{ display:"flex", alignItems:"center", gap:14, padding:"10px 14px", background:"#f8fafc", borderRadius:10 }}>
                           <span style={{ fontWeight:800, fontSize:".7rem", color:"#cbd5e1", width:18 }}>#{i+1}</span>
                           <div style={{ width:32, height:32, borderRadius:8, background:`${cat?.color}18`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:".9rem" }}>{cat?.icon||"📦"}</div>
                           <span style={{ flex:1, fontSize:".78rem", color:"#475569", fontWeight:500, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{t.desc}</span>
-                          <span style={{ fontSize:".68rem", color:"#94a3b8", flexShrink:0 }}>{t.fechaStr}</span>
-                          <span style={{ fontSize:".68rem", color:cat?.color, background:`${cat?.color}14`, padding:"2px 8px", borderRadius:6, fontWeight:600, flexShrink:0 }}>{pct}%</span>
+                          <span className="top-date" style={{ fontSize:".68rem", color:"#94a3b8", flexShrink:0 }}>{t.fechaStr}</span>
+                          <span className="top-pct" style={{ fontSize:".68rem", color:cat?.color, background:`${cat?.color}14`, padding:"2px 8px", borderRadius:6, fontWeight:600, flexShrink:0 }}>{pct}%</span>
                           <span style={{ fontWeight:800, fontSize:".85rem", color:"#dc2626", flexShrink:0, minWidth:120, textAlign:"right" }}>{COP(t.monto)}</span>
                         </div>
                       );
@@ -962,7 +1028,7 @@ export default function App() {
                   <div style={{ fontWeight:700, fontSize:".9rem", marginBottom:4 }}>Todas las transacciones</div>
                   <div style={{ fontSize:".75rem", color:"#94a3b8" }}>{txsF.length} movimientos · ordenados por fecha</div>
                 </div>
-                <div style={{ display:"grid", gridTemplateColumns:"90px 1fr 130px 70px 130px", gap:8, padding:"8px 14px", background:"#f8fafc", borderRadius:8, marginBottom:8 }}>
+                <div className="tx-header" style={{ display:"grid", gridTemplateColumns:"90px 1fr 130px 70px 130px", gap:8, padding:"8px 14px", background:"#f8fafc", borderRadius:8, marginBottom:8 }}>
                   {["Fecha","Descripción","Categoría","Tipo","Monto"].map(h => (
                     <span key={h} style={{ fontSize:".65rem", color:"#94a3b8", fontWeight:700, textTransform:"uppercase", letterSpacing:".5px" }}>{h}</span>
                   ))}
@@ -971,17 +1037,17 @@ export default function App() {
                   {[...txsF].sort((a,b)=>b.fecha-a.fecha).map(t => {
                     const cat = CATS.find(c => c.key === t.cat);
                     return (
-                      <div key={t.id} className="txr" style={{ display:"grid", gridTemplateColumns:"90px 1fr 130px 70px 130px", gap:8, padding:"10px 14px", borderRadius:8, background:"#fff", alignItems:"center", border:"1px solid #f1f5f9" }}>
-                        <span style={{ fontSize:".72rem", color:"#94a3b8", fontWeight:500 }}>{t.fechaStr}</span>
-                        <span style={{ fontSize:".78rem", color:"#475569", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", fontWeight:500 }}>{t.desc}</span>
-                        <div style={{ display:"flex", alignItems:"center", gap:5 }}>
+                      <div key={t.id} className="txr tx-row" style={{ display:"grid", gridTemplateColumns:"90px 1fr 130px 70px 130px", gap:8, padding:"10px 14px", borderRadius:8, background:"#fff", alignItems:"center", border:"1px solid #f1f5f9" }}>
+                        <span className="tx-fecha" style={{ fontSize:".72rem", color:"#94a3b8", fontWeight:500 }}>{t.fechaStr}</span>
+                        <span className="tx-desc" style={{ fontSize:".78rem", color:"#475569", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", fontWeight:500 }}>{t.desc}</span>
+                        <div className="tx-cat" style={{ display:"flex", alignItems:"center", gap:5 }}>
                           <span>{cat?.icon||"📦"}</span>
                           <span style={{ fontSize:".7rem", color:cat?.color||"#94a3b8", fontWeight:600 }}>{cat?.label}</span>
                         </div>
-                        <span style={{ fontSize:".68rem", padding:"3px 8px", borderRadius:6, background:t.tipo==="credito"?"#dcfce7":"#fee2e2", color:t.tipo==="credito"?"#16a34a":"#dc2626", fontWeight:700, textAlign:"center" }}>
+                        <span className="tx-tipo" style={{ fontSize:".68rem", padding:"3px 8px", borderRadius:6, background:t.tipo==="credito"?"#dcfce7":"#fee2e2", color:t.tipo==="credito"?"#16a34a":"#dc2626", fontWeight:700, textAlign:"center" }}>
                           {t.tipo === "credito" ? "CR" : "DB"}
                         </span>
-                        <span style={{ fontWeight:700, fontSize:".82rem", color:t.tipo==="credito"?"#16a34a":"#1e293b", textAlign:"right" }}>
+                        <span className="tx-monto" style={{ fontWeight:700, fontSize:".82rem", color:t.tipo==="credito"?"#16a34a":"#1e293b", textAlign:"right" }}>
                           {t.tipo === "credito" ? "+" : "-"}{COP(t.monto)}
                         </span>
                       </div>
@@ -992,12 +1058,12 @@ export default function App() {
             )}
 
             {tab === "consejos" && (
-              <div style={{ maxWidth:720 }}>
+              <div className="tips-wrap" style={{ maxWidth:720 }}>
                 <div style={{ marginBottom:20 }}>
                   <div style={{ fontWeight:700, fontSize:"1rem", marginBottom:4 }}>Consejos personalizados para ti</div>
                   <div style={{ fontSize:".8rem", color:"#94a3b8" }}>Basados en el análisis de tus gastos del período</div>
                 </div>
-                <div style={{ background:"linear-gradient(135deg,#6366f1,#8b5cf6)", borderRadius:16, padding:"24px 28px", marginBottom:20, color:"#fff", display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:16 }}>
+                <div className="tips-meta" style={{ background:"linear-gradient(135deg,#6366f1,#8b5cf6)", borderRadius:16, padding:"24px 28px", marginBottom:20, color:"#fff", display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:16 }}>
                   <div>
                     <div style={{ fontSize:".78rem", fontWeight:600, opacity:.8, marginBottom:6, textTransform:"uppercase", letterSpacing:".5px" }}>🎯 Meta de ahorro sugerida</div>
                     <div style={{ fontWeight:800, fontSize:"2rem", letterSpacing:"-1px", marginBottom:4 }}>{COP(totalE*.15)}<span style={{ fontSize:".9rem", fontWeight:500, opacity:.7 }}> / mes</span></div>
